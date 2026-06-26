@@ -1,0 +1,53 @@
+body {
+    font-family: 'Caveat', sans-serif;
+}
+
+.main-header {
+    text-align: center;
+}
+
+.gift-input {
+    max-width: 500px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
+    align-items: center;
+}
+
+#prompt {
+    width: 80%;
+    resize: none;
+}
+
+#ask-btn {
+    display: block;
+    padding: 1em 1.5em;
+}
+
+
+.ai-output {
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+#ai-data {
+    white-space: pre-line;
+}
+
+#loading {
+    display: none;
+    text-align: center;
+}
+
+#loaded {
+    display: none;
+}
+
+.ai-output.loading > #loading {
+    display: block;
+}
+
+.ai-output.loaded > #loaded {
+    display: block;
+}

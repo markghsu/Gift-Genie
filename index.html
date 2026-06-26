@@ -2,14 +2,28 @@
 <html>
     <head>
         <title>test</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="normalize.css">
+        <link rel="stylesheet" href="styles.css">
     </head>
     <body>
-      <label for="prompt">Prompt: </label>
-      <input name="prompt" id="prompt" placeholder="I want gifts for..."/>
-      <button id="ask-btn">Ask</button>
-      <section>
-        <p id="ai-data"></p>
-      </section>
-      <script type="module" src="index.js"></script>
+        <header>
+            <h1 class="main-header">Gift Genie</h1>
+        </header>
+        <form class="gift-input" id="gift-input">
+            <label for="prompt">Who are you getting gifts for? </label>
+            <textarea name="prompt" id="prompt" placeholder="I want gifts for someone who likes hiking..." rows="3" autocomplete="on"></textarea>
+            <button id="ask-btn">Ask</button>
+        </form>
+        <section id="ai-output" class="ai-output">
+            <section id="loading"><h2>Asking the Genie...</h2></section>
+            <section id="loaded">
+                <h2>Suggestions:</h2>
+                <pre id="ai-data"></pre>
+            </section>
+        </section>
+        <script type="module" src="index.js"></script>
     </body>
 </html>
