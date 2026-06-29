@@ -12,6 +12,8 @@
     "vite": "^8.1.0"
   },
   "dependencies": {
+    "dompurify": "^3.4.11",
+    "marked": "^18.0.5",
     "openai": "^6.45.0"
   }
 }
