@@ -1,25 +1,56 @@
 import OpenAI from "openai"
+import Anthropic from "@anthropic-ai/sdk"
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 
 console.log(import.meta.env)
-const openai = new OpenAI({
-        apiKey: import.meta.env.VITE_AI_APIKEY,
-        baseURL: import.meta.env.VITE_AI_URL,
-        dangerouslyAllowBrowser: true,
-        anthropicDangerousDirectBrowserAccess:true
-})
+// const openai = new OpenAI({
+//         apiKey: import.meta.env.VITE_AI_APIKEY,
+//         baseURL: import.meta.env.VITE_AI_URL,
+//         dangerouslyAllowBrowser: true
+// })
 
-const messages = [{
-        role: "system", 
-        content: `The user will describe the gift's recipient.
+const client = new Anthropic({
+  apiKey:  import.meta.env.VITE_AI_APIKEY,
+  dangerouslyAllowBrowser:true
+});
+
+const messages = []
+
+document.getElementById('gift-input').addEventListener("submit",askAIFromUI);
+document.getElementById('prompt').addEventListener("keypress", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault()
+        document.getElementById('ask-btn').click()
+    }
+});
+
+async function* askAI(prompt) {
+    messages.push({ role: "user", content: prompt })
+    const stream = await client.messages.create({
+        model: import.meta.env.VITE_AI_MODEL,
+        max_tokens: 1024,
+        messages: messages,
+        stream: true,
+        tools: [{
+            type: "web_search_20260318",
+            name: "web_search",
+            allowed_callers: ["direct"],
+            response_inclusion: "excluded"
+        }],
+        system: `You are a gift genie with web search.
+        The user will describe the gift's recipient.
         Please give gift suggestions that are succinct and realistic.
         Skip any introductions or conclusions.
-        Only list the gift ideas. 
+        Only list the gift ideas. Don't list any preamble. Don't tell the user what you are doing.
         List a maximum of 5 gift ideas.
         Your response must be in structured Markdown.
+        
+        Please include links directly to the item if it is available online. Use Web search tool. If the gift is not available online, please provide a suggestion for where to find it.
+        Prefer products that are widely available and well-reviewed.
+        If you can't find a working link, say so rather than guessing. Do not guess.
         Each gift must have:
-            - A clear heading
+            - A clear heading with the specific product name
             - A short explanation of why the gift fits
         If the user mentions a location or time constraint, add a section under each gift that
         gives a recommendation for how to obtain the gift within the given constraints.
@@ -31,12 +62,20 @@ const messages = [{
         AI: 
         - ### A Set of High-Quality Kitchen Knives
             A sharp, well-balanced knife (8-10 inches) transforms food prep and is the workhorse of any kitchen. Look for brands like Victorinox or Wüsthof for durability.
+            You can buy this on Amazon:
+            https://www.amazon.com/Knives/b
         - ### Cookbook by a Favorite Chef or Cuisine
             A beautifully illustrated cookbook focused on a specific cuisine or cooking style they enjoy gives them inspiration and new techniques to explore.
+            For example, the book 'Good Things' by Samin Nostrat:
+            https://www.barnesandnoble.com/w/good-things-samin-nosrat/1146961244
         - ### Digital Kitchen Scale
             Precise measurements improve baking and recipe consistency. A reliable scale with clear readouts makes cooking more efficient and professional.
+            Here is one example available on Amazon:
+            https://www.amazon.com/Etekcity-Multifunction-Stainless-Batteries-Included/dp/B0113UZJE2/ref=sr_1_5
         - ### Cast Iron Skillet or Dutch Oven
             Versatile cookware that lasts a lifetime and improves with use. Perfect for everything from searing to slow cooking to baking bread.
+            Le Creuset is a popular brand, available here:
+            https://www.lecreuset.com/signature-round-deep-oven-6-5-qt/211950US.html
 
         ## Questions for you
         
@@ -84,44 +123,30 @@ const messages = [{
         </example>
         </examples>
         ` 
-}
-]
-/*
-{
-        role: "system", 
-        content: `Please give gift suggestions that are succinct and realistic.
-        Skip any introductions or conclusions. Only list the gift ideas. List a maximum of 5 gift ideas.
-        Limit responses to 100 words.` 
-}*/
+    })
 
-window.askAIFromUI = askAIFromUI
-window.askAI = askAI
-
-document.getElementById('gift-input').addEventListener("submit",askAIFromUI);
-document.getElementById('prompt').addEventListener("keypress", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault()
-        document.getElementById('ask-btn').click()
-    }
-});
-
-async function* askAI(prompt) {
-    messages.push({ role: "user", content: prompt })
-    const stream = await openai.chat.completions.create({
-        model: import.meta.env.VITE_AI_MODEL,
-        messages: messages,
-        stream: true
-    },{ headers: { 'anthropic-dangerous-direct-browser-access': 'true' }})
-    //messages.push(response.choices[0].message)
     const msg = {
         role: "assistant",
-        content: ""
+        content: ''
     }
 
     for await (const chunk of stream) {
-        if(!chunk.choices[0].delta.content) continue
-        msg.content += chunk.choices[0].delta.content
-        yield chunk.choices[0].delta.content
+        console.log("hello")
+        console.log(chunk)
+        switch (chunk.type) {
+            case "content_block_start":
+                if(chunk.content_block.type !== 'text') continue
+                msg.content += chunk.content_block.text
+                //yield chunk.content_block.text
+                break;
+            case "content_block_delta":
+                if(chunk.delta.type !== 'text_delta') continue
+                msg.content += chunk.delta.text
+                yield chunk.delta.text
+                break;
+            case "message_stop":
+                break;
+        }
     }
     messages.push(msg)
     console.log(messages)
