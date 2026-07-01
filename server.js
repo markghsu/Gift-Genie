@@ -1,21 +1,32 @@
 import express from "express"
 import Anthropic from "@anthropic-ai/sdk"
-import fs from 'node:fs'
 
 process.loadEnvFile()
 
 const app = express()
 app.use(express.json())
 
-// Challenge: See challenge.md for instructions
 app.post("/api/gift", async (req, res) => {
-    console.log("Received request:", req.body)
     const { userPrompt } = req.body
-    const aiResponse = await askAI(userPrompt)
-    console.log(aiResponse)
-  // TODO: Step 3 — send chat completions request
-  // TODO: Step 4 — extract content and send back as JSON
-  res.status(200).json({ "content": aiResponse })
+
+    res.setHeader("Content-Type", "text/event-stream")
+    res.setHeader("Cache-Control", "no-cache")
+    res.setHeader("Connection", "keep-alive")
+
+    
+    try {
+        const stream = await askAI(userPrompt)
+
+        for await (const chunk of stream) {
+            res.write(JSON.stringify({ "content": chunk }))
+        }
+        res.end();
+    }
+    catch (error) {
+        console.error(error)
+        res.status(500).json({ error: "Error occurred while fetching AI response. Please try again later." })
+        return
+    }
 });
 
 const PORT = process?.env?.PORT || 3001;
@@ -23,18 +34,24 @@ app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });
 
+async function* test() {
+    for(let i = 0; i < 5; i++) {
+        yield `Chunk ${i + 1}\n`
+        await new Promise(resolve => setTimeout(resolve, 1000))
+    }
+}
 const client = new Anthropic({
   apiKey:  process.env.AI_APIKEY
 });
 
-async function askAI(prompt) {
+async function* askAI(prompt) {
     const messages = []
     messages.push({ role: "user", content: prompt })
     const stream = await client.messages.create({
         model: process.env.AI_MODEL,
         max_tokens: 1024,
         messages: messages,
-        //stream: true,
+        stream: true,
         // tools: [{
         //     type: "web_search_20260318",
         //     name: "web_search",
@@ -115,38 +132,26 @@ async function askAI(prompt) {
         </examples>
         ` 
     })
-    fs.writeFile('/Users/mark/Desktop/test.txt', JSON.stringify(stream), err => {
-        if (err) {
-            console.error(err);
-        } else {
-            // file written successfully
-        }
-    })
     
     const msg = {
         role: "assistant",
-        content: stream.content[0].text
+        content: ''
     }
 
-    // for await (const chunk of stream) {
-    //     console.log("hello")
-    //     console.log(chunk)
-    //     switch (chunk.type) {
-    //         case "content_block_start":
-    //             if(chunk.content_block.type !== 'text') continue
-    //             msg.content += chunk.content_block.text
-    //             //yield chunk.content_block.text
-    //             break;
-    //         case "content_block_delta":
-    //             if(chunk.delta.type !== 'text_delta') continue
-    //             msg.content += chunk.delta.text
-    //             yield chunk.delta.text
-    //             break;
-    //         case "message_stop":
-    //             break;
-    //     }
-    // }
+    for await (const chunk of stream) {
+        switch (chunk.type) {
+            case "content_block_start":
+                if(chunk.content_block.type !== 'text') continue
+                msg.content += chunk.content_block.text
+                break;
+            case "content_block_delta":
+                if(chunk.delta.type !== 'text_delta') continue
+                msg.content += chunk.delta.text
+                yield chunk.delta.text
+                break;
+            case "message_stop":
+                break;
+        }
+    }
     messages.push(msg)
-    return stream.content[0].text
-    
 }
